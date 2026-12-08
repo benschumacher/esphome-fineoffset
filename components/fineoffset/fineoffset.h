@@ -20,7 +20,8 @@
 #endif
 
 namespace esphome {
-class InternalGPIOPin;
+// InternalGPIOPin comes from esphome/core/gpio.h. Don't forward-declare it: since ESPHome 2026.11 it is a
+// platform type alias (e.g. esp32::ESP32InternalGPIOPin), and `class InternalGPIOPin;` no longer compiles.
 namespace sensor {
 class Sensor;
 }

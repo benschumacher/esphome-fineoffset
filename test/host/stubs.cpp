@@ -3,6 +3,7 @@
 #include <cstdint>
 namespace esphome {
 void wake_loop_threadsafe() {}
+void wake_scheduler_threadsafe() {}  // ESPHome >= 2026.11
 void wake_setup() {}
 namespace internal {
 int g_wake_socket_fd = -1;

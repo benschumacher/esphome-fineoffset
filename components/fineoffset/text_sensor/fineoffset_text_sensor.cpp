@@ -10,7 +10,7 @@ void FineOffsetTextSensor::setup() { ESP_LOGCONFIG(TAG, "Setting up FineOffset T
 
 void FineOffsetTextSensor::dump_config() {
     ESP_LOGCONFIG(TAG, "FineOffset Text Sensor:");
-    ESP_LOGCONFIG(TAG, "  Sensor Type: %d", this->sensor_type_);
+    ESP_LOGCONFIG(TAG, "  Sensor Type: %d", static_cast<int>(this->sensor_type_));
     LOG_UPDATE_INTERVAL(this);
 }
 
