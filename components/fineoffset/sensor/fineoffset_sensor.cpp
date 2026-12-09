@@ -80,6 +80,7 @@ void FineOffsetSensor::set_ids_(uint8_t configured, uint8_t active) {
     const bool is_default = configured == this->default_sensor_no_ && active == this->default_sensor_no_;
     const bool changed = next.configured != this->saved_.configured || next.active != this->saved_.active;
     if (changed && !(is_default && this->saved_.configured == 0)) {
+        // Synchronous flash write by design; timeout+count hysteresis in evaluate_drift_() prevents write churn.
         this->pref_.save(&next);
         this->saved_ = next;
     }

@@ -63,7 +63,8 @@ Rules:
   ("Update available").
 - **Silence alone never changes anything** beyond `online` turning off.
 - **Snap-back:** if the configured sensor number is heard again, the sensor reverts and `sensor_number_update` clears. Wrongly
-  following a neighbor's sensor during an outage self-corrects.
+  following a neighbor's sensor during an outage self-corrects. After a reboot, the snap-back window restarts from boot time;
+  a packet from the original sensor number arriving after boot will still trigger a snap-back.
 - **Apply:** pressing `apply_new_sensor_number` (or setting `configured_sensor_number`) makes it permanent and clears
   `sensor_number_update`.
 - Configured and active sensor numbers **persist across reboots**. Changing `sensor_number` in YAML and reflashing discards them.

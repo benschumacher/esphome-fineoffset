@@ -219,6 +219,7 @@ class FineOffsetStore {
     bool last_unknown_consumed_{true};  // Start as consumed
 
     // Unknown IDs already announced at INFO level (once per ID per boot, so a neighbor's sensor doesn't spam)
+    // Never cleared: a formerly-configured ID that becomes unknown again won't be re-announced (anti-spam).
     std::bitset<config::MAX_SENSOR_IDS> announced_unknown_ids_{};
 
     // Reception tracking for staleness/drift (NOT cleared by periodic_cleanup, unlike the consumed-state data).
