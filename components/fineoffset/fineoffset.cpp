@@ -1,8 +1,8 @@
 #include "fineoffset.h"
-#ifdef USE_SENSOR
+#ifdef USE_FINEOFFSET_SENSOR
 #include "sensor/fineoffset_sensor.h"
 #endif
-#ifdef USE_TEXT_SENSOR
+#ifdef USE_FINEOFFSET_TEXT_SENSOR
 #include "text_sensor/fineoffset_text_sensor.h"
 #endif
 
@@ -314,7 +314,7 @@ void FineOffsetStore::record_state() {
     this->wh2_flags_.store(0, std::memory_order_relaxed);
 }
 
-#ifdef USE_TEXT_SENSOR
+#ifdef USE_FINEOFFSET_TEXT_SENSOR
 std::optional<ConsumedStateGuard<FineOffsetState>> FineOffsetStore::get_last_state(
     FineOffsetTextSensorType sensor_type) {
     switch (sensor_type) {
