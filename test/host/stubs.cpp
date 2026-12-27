@@ -1,4 +1,4 @@
-// Link stubs for pieces of the host platform the drift tests don't exercise.
+// Link stubs for pieces of the host platform the host tests don't exercise.
 #include <sys/select.h>
 #include <cstdint>
 #include "esphome/core/application.h"

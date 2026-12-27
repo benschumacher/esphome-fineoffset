@@ -86,7 +86,9 @@ static void feed(FineOffsetComponent& hub, uint8_t id, uint32_t at_us, int& rece
     CHECK(s.sensor_id == id);
     CHECK(s.temperature == temperature_of(id, received));
     CHECK(s.humidity == humidity_of(id, received));
-    received++;
+    // Only a good packet from this hub's sensor counts as decoded.
+    if (s.valid && s.sensor_id == id)
+        received++;
 }
 
 static void check_totals(const FineOffsetComponent& hub, int received) {
