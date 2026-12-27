@@ -84,6 +84,8 @@ class FineOffsetSensor : public PollingComponent {
     /// Swap the tracked IDs, fixing known-ID registration, persisting (if changed) and publishing entities.
     void set_ids_(uint8_t configured, uint8_t active);
     void evaluate_drift_();
+    /// Publishes NaN to temperature and humidity, once, if they hold a value.
+    void expire_readings_();
     [[nodiscard]] bool is_online_() const;
     void publish_status_();
 

@@ -171,6 +171,16 @@ void FineOffsetSensor::publish_status_() {
     }
 }
 
+void FineOffsetSensor::expire_readings_() {
+    // NaN shows as "unknown" in Home Assistant. Checking for it first publishes it only once, and
+    // publishes nothing for a reading that never had a value.
+    for (auto* reading : {this->temperature_sensor_, this->humidity_sensor_}) {
+        if (reading != nullptr && !std::isnan(reading->state)) {
+            reading->publish_state(NAN);
+        }
+    }
+}
+
 void FineOffsetSensor::dump_config() {
     ESP_LOGCONFIG(TAG, "FineOffset Sensor:");
     ESP_LOGCONFIG(TAG, "  Sensor Number: configured=%u active=%u (YAML default %u)", this->configured_, this->active_,
@@ -194,8 +204,16 @@ void FineOffsetSensor::update() {
 
     this->evaluate_drift_();
 
+    const bool online = this->is_online_();
     if (this->online_binary_sensor_ != nullptr) {
-        this->online_binary_sensor_->publish_state(this->is_online_());  // deduped by BinarySensor
+        this->online_binary_sensor_->publish_state(online);  // deduped by BinarySensor
+    }
+
+    // Silent for `timeout`: stop reporting old readings. Returning here also keeps a reading that was
+    // stored but never consumed (e.g. from before a sensor number change) from being published.
+    if (!online) {
+        this->expire_readings_();
+        return;
     }
 
     auto state_guard = this->parent_->get_state_for_sensor_no(this->active_);
