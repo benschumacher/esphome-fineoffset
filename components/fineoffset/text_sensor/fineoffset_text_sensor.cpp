@@ -20,6 +20,17 @@ void FineOffsetTextSensor::update() {
         return;
     }
 
+    if (this->sensor_type_ == FineOffsetTextSensorType::Unknown) {
+        char list_buf[config::HEARD_LIST_BUF_SIZE];
+        this->parent_->format_heard_list(list_buf, sizeof(list_buf));
+        // Stay unpublished until something is heard; say "none" once everything has aged out
+        const char* list = list_buf[0] != '\0' ? list_buf : "none";
+        if ((list_buf[0] != '\0' || this->has_state()) && this->state != list) {
+            this->publish_state(list);
+        }
+        return;
+    }
+
     auto state_guard = this->parent_->get_last_state(this->sensor_type_);
     if (state_guard.has_value()) {
         const auto& state = state_guard->get();

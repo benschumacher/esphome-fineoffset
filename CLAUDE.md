@@ -57,7 +57,7 @@ This is an ESPHome external component for receiving weather data from FineOffset
 
 **Text Sensor Support (`text_sensor/`)**:
 - `FineOffsetTextSensor`: Diagnostic text sensors showing last received data
-- Types: `last`, `last_bad` (CRC failed), `unknown` (unregistered sensors)
+- Types: `last`, `last_bad` (CRC failed), `unknown` (list of recently heard sensor numbers)
 
 ### Radio Signal Processing
 The component uses GPIO interrupt handling to decode 433MHz OOK modulated signals:

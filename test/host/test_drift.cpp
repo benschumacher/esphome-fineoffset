@@ -371,6 +371,38 @@ int main() {
         CHECK(b.active_ == 23);
     }
 
+    printf("18. heard list: sorting, claimed marker, two-packet minimum, expiry, truncation\n");
+    {
+        global_preferences->reset();
+        g_fake_ms = 1000;
+        Rig r(178);
+        char buf[config::HEARD_LIST_BUF_SIZE];
+        auto list = [&]() {
+            r.hub.format_heard_list(buf, sizeof(buf));
+            return std::string(buf);
+        };
+        CHECK(list() == "");
+        rx(r.hub, 178, 71);
+        CHECK(list() == "");  // one packet could be noise
+        rx(r.hub, 178, 71);
+        rx(r.hub, 23, -184);
+        rx(r.hub, 23, -184);
+        CHECK(list() == "23 (-18°C), 178*");
+        advance(29 * MIN);
+        tx(r.hub, 178);
+        advance(MIN);
+        CHECK(list() == "178*");  // 23 aged out
+        rx(r.hub, 23);
+        CHECK(list() == "178*");  // and has to qualify again
+        advance(30 * MIN);
+        CHECK(list() == "");
+        for (int id = 1; id < 256; id++)
+            tx(r.hub, id);
+        const std::string full = list();
+        CHECK(full.size() <= 255);
+        CHECK(full.size() > 200 && full.substr(full.size() - 5) == ", ...");
+    }
+
     printf("%s (%d failures)\n", failures ? "FAILED" : "ALL PASSED", failures);
     return failures ? 1 : 0;
 }

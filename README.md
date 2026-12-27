@@ -73,6 +73,22 @@ WH2 packets carry **no battery status**, so `online` is the dead-battery signal.
 [`docs/home-assistant-package.yaml`](docs/home-assistant-package.yaml) for repeating HA alerts, a one-tap "Apply"
 notification action, and a dashboard card that only shows the apply button when needed.
 
+## Finding Sensor Numbers
+
+The `unknown` text sensor lists sensor numbers heard recently. A number appears after two valid
+packets less than 30 minutes apart, and drops off after 30 minutes of silence:
+
+```yaml
+text_sensor:
+  - platform: fineoffset
+    name: Heard Sensor Numbers
+    type: unknown
+```
+
+A state such as `23 (-18°C), 178*` means `178` is used by one of your sensor configs (`*`) and `23` is not; its
+temperature is shown so you can tell which physical sensor it is. After a reboot Home Assistant shows
+`unknown` until a number qualifies; `none` means everything listed earlier has since gone quiet.
+
 ## Reusable Sensor Package
 
 `packages/wh2.yaml` defines one sensor with all of its management entities. ESPHome can

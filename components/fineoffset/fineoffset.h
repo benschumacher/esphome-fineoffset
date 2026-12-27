@@ -35,6 +35,9 @@ namespace config {
 static constexpr size_t MAX_RECENT_STATES = 10;                // Circular buffer size for recent sensor readings
 static constexpr size_t MAX_SENSOR_IDS = 256;                  // Maximum number of sensor IDs (8-bit addressing)
 static constexpr uint32_t DIAGNOSTIC_LOG_INTERVAL_MS = 60000;  // Diagnostic logging interval
+static constexpr uint32_t HEARD_WINDOW_MS = 30 * 60 * 1000;    // Silent IDs drop off the heard list after this
+static constexpr uint8_t HEARD_MIN_PACKETS = 2;                // Filters noise that happens to pass the 8-bit CRC
+static constexpr size_t HEARD_LIST_BUF_SIZE = 256;             // Home Assistant caps a state at 255 characters
 }  // namespace config
 
 // RAII helper for automatic consumed state tracking
@@ -165,11 +168,6 @@ class FineOffsetStore {
             this->last_bad_consumed_ = false;
         }
 
-        if (this->last_unknown_consumed_) {
-            this->has_last_unknown_ = false;
-            this->last_unknown_consumed_ = false;
-        }
-
         // Clear the circular buffer (not sensor-specific)
         this->states_count_ = 0;
         this->states_head_ = 0;
@@ -214,10 +212,6 @@ class FineOffsetStore {
     bool has_last_bad_{false};
     bool last_bad_consumed_{true};  // Start as consumed
 
-    FineOffsetState last_unknown_{};
-    bool has_last_unknown_{false};
-    bool last_unknown_consumed_{true};  // Start as consumed
-
     // Unknown IDs already announced at INFO level (once per ID per boot, so a neighbor's sensor doesn't spam)
     // Never cleared: a formerly-configured ID that becomes unknown again won't be re-announced (anti-spam).
     std::bitset<config::MAX_SENSOR_IDS> announced_unknown_ids_{};
@@ -226,6 +220,8 @@ class FineOffsetStore {
     // millis() of the last valid+plausible packet per ID; only meaningful where seen_ids_ is set.
     uint32_t last_seen_ms_[config::MAX_SENSOR_IDS]{};
     std::bitset<config::MAX_SENSOR_IDS> seen_ids_{};
+    // Valid packets per ID since it (re)appeared, saturating; reset once it ages out of the heard list.
+    uint8_t heard_count_[config::MAX_SENSOR_IDS]{};
 
     // Most recent unknown ID and how many consecutive valid packets it has sent. A WH2 sends each reading
     // twice, so count >= 2 filters out one-off noise that happens to pass the CRC.
@@ -287,6 +283,11 @@ class FineOffsetComponent : public Component {
             return std::nullopt;
         return UnknownCandidate{id, this->store_.latest_unknown_count_, millis() - this->store_.latest_unknown_ms_};
     }
+
+    /// Write the IDs heard recently, in numeric order, e.g. "23 (-18°C), 178*".
+    /// `*` marks an ID claimed by a sensor config; others carry their latest temperature to identify them.
+    /// An empty string means nothing qualifies. Entries that don't fit are replaced by "...".
+    void format_heard_list(char* buf, size_t len);
 
 #ifdef USE_FINEOFFSET_TEXT_SENSOR
     [[nodiscard]] std::optional<ConsumedStateGuard<FineOffsetState>> get_last_state(FineOffsetTextSensorType type) {
