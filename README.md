@@ -164,21 +164,16 @@ esphome compile example.yaml
 esphome config example.yaml
 ```
 
-### Alternative: Shell Script
+### Compile every configuration
 
-Create `scripts/esphome` for a more portable approach:
+CI runs this script, which validates and then compiles `example.yaml` and every `test/*.yaml` in Docker. A new
+`.yaml` file placed directly in `test/` is picked up automatically.
 
 ```bash
-#!/bin/bash
-docker run -it --rm \
-  -v "$PWD:/config" \
-  -v "$HOME/.cache/esphome/cache:/cache" \
-  -v "$HOME/.cache/esphome/build:/build" \
-  -v /etc/localtime:/etc/localtime:ro \
-  esphome/esphome:stable "$@"
+script/esphome-test.sh                                          # everything
+script/esphome-test.sh example.yaml                             # one or more named configs
+ESPHOME_VERSION=2026.12.2 script/esphome-test.sh                # a specific ESPHome release
 ```
-
-Then use: `./scripts/esphome compile example.yaml`
 
 ### Host unit tests
 

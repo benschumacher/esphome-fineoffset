@@ -55,13 +55,10 @@ jobs:
       - name: Run host tests
         run: test/host/run.sh
 
-  # Compile ESPHome configuration
+  # Validate and compile example.yaml and every test/*.yaml
   esphome-build:
     name: ESPHome Compile
     runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        esphome-version: ['stable', 'latest']
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -72,31 +69,14 @@ jobs:
           path: |
             .esphome/cache
             .esphome/build
-          key: >-
-            esphome-${{ matrix.esphome-version }}-${{
-            hashFiles('example.yaml', 'test/test-two-receivers-*.yaml', 'components/**') }}
+          key: esphome-stable-${{ hashFiles('example.yaml', 'test/*.yaml', 'components/**') }}
           restore-keys: |
-            esphome-${{ matrix.esphome-version }}-
+            esphome-stable-
 
-      - name: Validate ESPHome configurations
-        run: |
-          for config in example.yaml test/test-two-receivers-esp32.yaml test/test-two-receivers-esp32c3.yaml; do
-            docker run --rm \
-              -v "$PWD:/config" \
-              -v "$PWD/.esphome/cache:/cache" \
-              -v "$PWD/.esphome/build:/build" \
-              esphome/esphome:${{ matrix.esphome-version }} config "$config"
-          done
-
-      - name: Compile ESPHome configurations
-        run: |
-          for config in example.yaml test/test-two-receivers-esp32.yaml test/test-two-receivers-esp32c3.yaml; do
-            docker run --rm \
-              -v "$PWD:/config" \
-              -v "$PWD/.esphome/cache:/cache" \
-              -v "$PWD/.esphome/build:/build" \
-              esphome/esphome:${{ matrix.esphome-version }} compile "$config"
-          done
+      - name: Validate and compile all configurations
+        env:
+          ESPHOME_CACHE: ${{ github.workspace }}/.esphome
+        run: script/esphome-test.sh
 
   # Combined status check
   ci-success:
