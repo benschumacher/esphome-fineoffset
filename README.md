@@ -36,6 +36,34 @@ text_sensor:
     type: last
 ```
 
+## Two Receivers on One Board
+
+Declare one hub per receiver pin, and set `fineoffset_id` on every sensor and text sensor:
+
+```yaml
+fineoffset:
+  - id: radio_a
+    pin: GPIO33
+  - id: radio_b
+    pin: GPIO32
+
+sensor:
+  - platform: fineoffset
+    fineoffset_id: radio_a
+    sensor_number: 77
+    temperature: {name: Deck Temperature}
+  - platform: fineoffset
+    fineoffset_id: radio_b
+    sensor_number: 142
+    temperature: {name: Freezer Temperature}
+```
+
+Two limits:
+
+- `packages/wh2.yaml` sets no `fineoffset_id`, so it fails validation when there are two hubs.
+- Saved sensor numbers are keyed only by the YAML `sensor_number`. Using the same `sensor_number` on both hubs makes
+  them share one saved record.
+
 ## Battery Swaps & Changing Sensor Numbers
 
 WH2 sensors pick a **new random sensor number every time they power up**, so a battery swap breaks a hardcoded

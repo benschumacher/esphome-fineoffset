@@ -52,25 +52,31 @@ jobs:
           path: |
             .esphome/cache
             .esphome/build
-          key: esphome-${{ matrix.esphome-version }}-${{ hashFiles('example.yaml', 'components/**') }}
+          key: >-
+            esphome-${{ matrix.esphome-version }}-${{
+            hashFiles('example.yaml', 'test/test-two-receivers-*.yaml', 'components/**') }}
           restore-keys: |
             esphome-${{ matrix.esphome-version }}-
 
-      - name: Validate ESPHome configuration
+      - name: Validate ESPHome configurations
         run: |
-          docker run --rm \
-            -v "$PWD:/config" \
-            -v "$PWD/.esphome/cache:/cache" \
-            -v "$PWD/.esphome/build:/build" \
-            esphome/esphome:${{ matrix.esphome-version }} config example.yaml
+          for config in example.yaml test/test-two-receivers-esp32.yaml test/test-two-receivers-esp32c3.yaml; do
+            docker run --rm \
+              -v "$PWD:/config" \
+              -v "$PWD/.esphome/cache:/cache" \
+              -v "$PWD/.esphome/build:/build" \
+              esphome/esphome:${{ matrix.esphome-version }} config "$config"
+          done
 
-      - name: Compile ESPHome configuration
+      - name: Compile ESPHome configurations
         run: |
-          docker run --rm \
-            -v "$PWD:/config" \
-            -v "$PWD/.esphome/cache:/cache" \
-            -v "$PWD/.esphome/build:/build" \
-            esphome/esphome:${{ matrix.esphome-version }} compile example.yaml
+          for config in example.yaml test/test-two-receivers-esp32.yaml test/test-two-receivers-esp32c3.yaml; do
+            docker run --rm \
+              -v "$PWD:/config" \
+              -v "$PWD/.esphome/cache:/cache" \
+              -v "$PWD/.esphome/build:/build" \
+              esphome/esphome:${{ matrix.esphome-version }} compile "$config"
+          done
 
   # Combined status check
   ci-success:

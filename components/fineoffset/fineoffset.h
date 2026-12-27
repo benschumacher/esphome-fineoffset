@@ -120,9 +120,6 @@ struct FineOffsetState {
 };
 
 // FineOffsetStore handles ISR-based signal processing and state management
-// LIMITATION: Due to static variables in ISR, only ONE instance is supported.
-// Multiple sensors on different IDs work fine, but multiple receivers (pins) do NOT.
-// This limitation is documented in the ISR implementation.
 class FineOffsetStore {
    public:
     FineOffsetStore(FineOffsetComponent* parent);
@@ -180,6 +177,23 @@ class FineOffsetStore {
 
     FineOffsetStore() = delete;
     FineOffsetStore(const FineOffsetStore&) = delete;
+
+    /// Pulse/bit decoder state for one receiver. Touched only by intr_cb(); the main loop must not access it.
+    struct DecoderState {
+        uint32_t edge_timestamps[3]{0, 0, 0};  // micros() of recent edges
+        bool skip{true};                       // ignore the next edge (startup, or after a too-short pulse)
+        byte flags{0x00};                      // decoder_flags bits for the current pulse
+        bool accept{false};                    // a whole packet has been collected
+        byte packet_state{0};                  // 1 = looking for preamble, 2 = collecting bits
+        byte packet[5]{0, 0, 0, 0, 0};         // packet being assembled
+        bool valid{false};                     // CRC result of the last packet
+        byte sampling_state{0};                // 0 = waiting for a pulse, 1 = checking the idle after it
+        byte packet_no{0};                     // byte index into packet
+        byte bit_no{0};                        // bit index within that byte
+        byte history{0x01};                    // shift register for preamble detection
+    };
+    static_assert(sizeof(DecoderState) == 28);
+    DecoderState decoder_{};
 
     FineOffsetComponent* parent_;
     ISRInternalGPIOPin pin_;
