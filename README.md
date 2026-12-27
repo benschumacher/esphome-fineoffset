@@ -75,7 +75,8 @@ notification action, and a dashboard card that only shows the apply button when 
 
 ## Finding Sensor Numbers
 
-The `unknown` text sensor lists every sensor number heard in the last 30 minutes (at least two valid packets):
+The `unknown` text sensor lists sensor numbers heard recently. A number appears after two valid
+packets less than 30 minutes apart, and drops off after 30 minutes of silence:
 
 ```yaml
 text_sensor:
@@ -85,7 +86,8 @@ text_sensor:
 ```
 
 A state such as `23 (-18°C), 178*` means `178` is used by one of your sensor configs (`*`) and `23` is not; its
-temperature is shown so you can tell which physical sensor it is. It reads `none` once everything has gone quiet.
+temperature is shown so you can tell which physical sensor it is. After a reboot Home Assistant shows
+`unknown` until a number qualifies; `none` means everything listed earlier has since gone quiet.
 
 ## Development & Testing
 
