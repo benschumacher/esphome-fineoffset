@@ -39,6 +39,9 @@ CONFIG_SCHEMA = cv.All(
 
 async def to_code(config):
     """Convert configuration to code."""
+    # Core includes this platform's header only if the platform is configured;
+    # USE_SENSOR / USE_TEXT_SENSOR are also set by unrelated entities.
+    cg.add_define("USE_FINEOFFSET_TEXT_SENSOR")
     var = cg.new_Pvariable(config[CONF_ID])
     await text_sensor.register_text_sensor(var, config)
     await cg.register_component(var, config)
