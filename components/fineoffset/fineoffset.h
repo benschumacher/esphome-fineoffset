@@ -12,10 +12,10 @@
 #include "esphome/core/hal.h"
 #include "esphome/core/helpers.h"
 
-#ifdef USE_SENSOR
+#ifdef USE_FINEOFFSET_SENSOR
 #include "esphome/components/sensor/sensor.h"
 #endif
-#ifdef USE_TEXT_SENSOR
+#ifdef USE_FINEOFFSET_TEXT_SENSOR
 #include "esphome/components/text_sensor/text_sensor.h"
 #endif
 
@@ -64,13 +64,13 @@ template<typename T> class ConsumedStateGuard {
 
 class FineOffsetComponent;
 
-#ifdef USE_TEXT_SENSOR
+#ifdef USE_FINEOFFSET_TEXT_SENSOR
 enum class FineOffsetTextSensorType : uint8_t;
 #endif
 
 using byte = uint8_t;
 
-#ifdef USE_SENSOR
+#ifdef USE_FINEOFFSET_SENSOR
 using FineOffsetChild = Parented<FineOffsetComponent>;
 #endif
 
@@ -144,7 +144,7 @@ class FineOffsetStore {
         return ConsumedStateGuard<FineOffsetState>(this->sensor_states_[sensor_id],
                                                    &this->sensor_states_consumed_[sensor_id]);
     }
-#ifdef USE_TEXT_SENSOR
+#ifdef USE_FINEOFFSET_TEXT_SENSOR
     [[nodiscard]] std::optional<ConsumedStateGuard<FineOffsetState>> get_last_state(FineOffsetTextSensorType type);
 #endif
     // Periodic cleanup of consumed data (called every 60s for data freshness)
@@ -234,10 +234,10 @@ class FineOffsetStore {
     uint32_t latest_unknown_ms_{0};
 };
 
-#ifdef USE_SENSOR
+#ifdef USE_FINEOFFSET_SENSOR
 class FineOffsetSensor;
 #endif
-#ifdef USE_TEXT_SENSOR
+#ifdef USE_FINEOFFSET_TEXT_SENSOR
 class FineOffsetTextSensor;
 #endif
 
@@ -288,7 +288,7 @@ class FineOffsetComponent : public Component {
         return UnknownCandidate{id, this->store_.latest_unknown_count_, millis() - this->store_.latest_unknown_ms_};
     }
 
-#ifdef USE_TEXT_SENSOR
+#ifdef USE_FINEOFFSET_TEXT_SENSOR
     [[nodiscard]] std::optional<ConsumedStateGuard<FineOffsetState>> get_last_state(FineOffsetTextSensorType type) {
         return this->store_.get_last_state(type);
     }
