@@ -73,6 +73,31 @@ WH2 packets carry **no battery status**, so `online` is the dead-battery signal.
 [`docs/home-assistant-package.yaml`](docs/home-assistant-package.yaml) for repeating HA alerts, a one-tap "Apply"
 notification action, and a dashboard card that only shows the apply button when needed.
 
+## Reusable Sensor Package
+
+`packages/wh2.yaml` defines one sensor with all of its management entities. ESPHome can
+pull it straight from this repository (remote packages with `vars` need ESPHome 2025.3 or newer).
+The package only defines sensors, so you still declare the component and the receiver:
+
+```yaml
+external_components:
+  - source: github://benschumacher/esphome-fineoffset@main
+
+fineoffset:
+  pin: GPIO10    # receiver data pin
+
+packages:
+  wh2:
+    url: https://github.com/benschumacher/esphome-fineoffset
+    ref: main
+    refresh: 1d
+    files:
+      - path: packages/wh2.yaml
+        vars: {label: Deck, number: 178}    # entity name prefix, sensor number
+      - path: packages/wh2.yaml
+        vars: {label: Freezer, number: 23}
+```
+
 ## Development & Testing
 
 ### Using Docker (Recommended)
