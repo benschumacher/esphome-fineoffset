@@ -73,7 +73,7 @@ WH2 sensors pick a **new random sensor number every time they power up**, so a b
 sensor:
   - platform: fineoffset
     sensor_number: 77               # configured sensor number (default; overridable from HA)
-    timeout: 30min                  # silence before `online` goes off / following is allowed (default 30min)
+    timeout: 30min                  # silence before readings go unknown / following is allowed (default 30min)
     follow_new_sensor_number: true  # default false
     configured_sensor_number: { name: Deck Configured Sensor No. }  # number: configured sensor number, editable
     active_sensor_number:     { name: Deck Active Sensor No. }      # text: sensor number readings come from
@@ -89,7 +89,8 @@ Rules:
 - **Follow:** if the active sensor number is silent for `timeout`, and a sensor number no other sensor config claims has been
   heard at least twice within the last `timeout`, readings switch to it and `sensor_number_update` turns on
   ("Update available").
-- **Silence alone never changes anything** beyond `online` turning off.
+- **Silence alone never changes the sensor number.** After `timeout`, `online` turns off and `temperature` and
+  `humidity` report unknown until the sensor is heard again.
 - **Snap-back:** if the configured sensor number is heard again, the sensor reverts and `sensor_number_update` clears. Wrongly
   following a neighbor's sensor during an outage self-corrects. After a reboot, the snap-back window restarts from boot time;
   a packet from the original sensor number arriving after boot will still trigger a snap-back.

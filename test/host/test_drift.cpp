@@ -1,4 +1,5 @@
 // Host test harness for FineOffsetSensor drift logic. Drives the real store/sensor code with a fake clock.
+#include <cmath>
 #include <cassert>
 #include <cstdio>
 #include <optional>
@@ -402,6 +403,36 @@ int main() {
         const std::string full = list();
         CHECK(full.size() <= 255);
         CHECK(full.size() > 200 && full.substr(full.size() - 5) == ", ...");
+    }
+
+    printf("19. readings go unknown after timeout and recover\n");
+    {
+        global_preferences->reset();
+        g_fake_ms = 1000;
+        Rig r(77);
+        sensor::Sensor temperature, humidity;
+        r.s.set_temperature_sensor(&temperature);
+        r.s.set_humidity_sensor(&humidity);
+        int published = 0;
+        temperature.add_on_state_callback([&](float) { published++; });
+        r.s.update();
+        CHECK(published == 0);  // nothing heard yet: no NaN at boot
+        tx(r.hub, 77);
+        r.s.update();
+        CHECK(temperature.state == 5.0f && humidity.state == 60.0f);
+        advance(29 * MIN);
+        r.s.update();
+        CHECK(temperature.state == 5.0f);
+        advance(MIN);
+        r.s.update();
+        CHECK(std::isnan(temperature.state) && std::isnan(humidity.state));
+        const int after_expiry = published;
+        advance(MIN);
+        r.s.update();
+        CHECK(published == after_expiry);  // NaN is published once
+        tx(r.hub, 77);
+        r.s.update();
+        CHECK(temperature.state == 5.0f && humidity.state == 60.0f);
     }
 
     printf("%s (%d failures)\n", failures ? "FAILED" : "ALL PASSED", failures);
