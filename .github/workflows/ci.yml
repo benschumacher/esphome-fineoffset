@@ -35,6 +35,26 @@ jobs:
       - name: Run pre-commit
         run: pre-commit run --all-files
 
+  # Run the host-side unit tests (decoder and follow/override logic)
+  host-tests:
+    name: Host Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      # Pinned because the harness relies on ESPHome internals; bump it deliberately
+      - name: Install ESPHome
+        run: pip install esphome==2026.12.2
+
+      - name: Run host tests
+        run: test/host/run.sh
+
   # Compile ESPHome configuration
   esphome-build:
     name: ESPHome Compile
@@ -82,12 +102,13 @@ jobs:
   ci-success:
     name: CI Success
     runs-on: ubuntu-latest
-    needs: [lint, esphome-build]
+    needs: [lint, host-tests, esphome-build]
     if: always()
     steps:
       - name: Check build status
         run: |
           if [[ "${{ needs.lint.result }}" != "success" ]] || \
+             [[ "${{ needs.host-tests.result }}" != "success" ]] || \
              [[ "${{ needs.esphome-build.result }}" != "success" ]]; then
             echo "CI failed"
             exit 1
