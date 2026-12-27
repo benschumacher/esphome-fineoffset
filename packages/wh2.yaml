@@ -1,0 +1,13 @@
+# One WH2 sensor with all its management entities.
+# vars: label (entity name prefix), number (sensor number, 1-255)
+sensor:
+  - platform: fineoffset
+    sensor_number: ${number}
+    follow_new_sensor_number: true
+    configured_sensor_number: {name: "${label} Configured Sensor No."}
+    active_sensor_number: {name: "${label} Active Sensor No."}
+    online: {name: "${label} Sensor Online"}
+    sensor_number_update: {name: "${label} Sensor No."}
+    apply_new_sensor_number: {name: "${label} Apply New Sensor No."}
+    temperature: {name: "${label} Temperature"}
+    humidity: {name: "${label} Humidity"}
