@@ -73,6 +73,20 @@ WH2 packets carry **no battery status**, so `online` is the dead-battery signal.
 [`docs/home-assistant-package.yaml`](docs/home-assistant-package.yaml) for repeating HA alerts, a one-tap "Apply"
 notification action, and a dashboard card that only shows the apply button when needed.
 
+## Finding Sensor Numbers
+
+The `unknown` text sensor lists every sensor number heard in the last 30 minutes (at least two valid packets):
+
+```yaml
+text_sensor:
+  - platform: fineoffset
+    name: Heard Sensor Numbers
+    type: unknown
+```
+
+A state such as `23 (-18°C), 178*` means `178` is used by one of your sensor configs (`*`) and `23` is not; its
+temperature is shown so you can tell which physical sensor it is. It reads `none` once everything has gone quiet.
+
 ## Development & Testing
 
 ### Using Docker (Recommended)

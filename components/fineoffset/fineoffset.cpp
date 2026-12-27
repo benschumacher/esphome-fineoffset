@@ -11,6 +11,7 @@
 #include "esphome/core/log.h"
 
 #include <cinttypes>
+#include <cmath>
 
 #include <cstddef>
 #include <cstdint>
@@ -265,6 +266,10 @@ void FineOffsetStore::record_state() {
             // Only store plausible readings for sensor data
             if (state.sensor_id < config::MAX_SENSOR_IDS) {
                 const uint32_t now = millis();
+                if (now - this->last_seen_ms_[state.sensor_id] >= config::HEARD_WINDOW_MS)
+                    this->heard_count_[state.sensor_id] = 0;
+                if (this->heard_count_[state.sensor_id] < UINT8_MAX)
+                    this->heard_count_[state.sensor_id]++;
                 this->last_seen_ms_[state.sensor_id] = now;
                 this->seen_ids_.set(state.sensor_id);
                 this->sensor_states_[state.sensor_id] = state;
@@ -281,10 +286,6 @@ void FineOffsetStore::record_state() {
                     this->latest_unknown_count_ = 1;
                 }
                 this->latest_unknown_ms_ = millis();
-
-                this->last_unknown_ = state;
-                this->has_last_unknown_ = true;
-                this->last_unknown_consumed_ = false;  // Mark as fresh data
 
                 if (!this->announced_unknown_ids_.test(state.sensor_id)) {
                     this->announced_unknown_ids_.set(state.sensor_id);
@@ -331,15 +332,48 @@ std::optional<ConsumedStateGuard<FineOffsetState>> FineOffsetStore::get_last_sta
             }
             break;
         case FineOffsetTextSensorType::Unknown:
-            if (this->has_last_unknown_) {
-                return ConsumedStateGuard<FineOffsetState>(this->last_unknown_, &this->last_unknown_consumed_);
-            }
-            break;
+            break;  // a list rather than a single state; see FineOffsetComponent::format_heard_list()
     }
 
     return std::nullopt;
 }
 #endif
+
+void FineOffsetComponent::format_heard_list(char* buf, size_t len) {
+    static constexpr char MORE[] = ", ...";
+    if (len == 0)
+        return;
+    buf[0] = '\0';
+    size_t used = 0;
+    const uint32_t now = millis();
+
+    for (size_t id = 1; id < config::MAX_SENSOR_IDS; id++) {
+        if (this->store_.heard_count_[id] == 0)
+            continue;
+        if (now - this->store_.last_seen_ms_[id] >= config::HEARD_WINDOW_MS) {
+            this->store_.heard_count_[id] = 0;  // aged out; also guards against millis() wrap
+            continue;
+        }
+        if (this->store_.heard_count_[id] < config::HEARD_MIN_PACKETS)
+            continue;
+
+        char entry[24];
+        const char* sep = used == 0 ? "" : ", ";
+        if (this->is_unknown_sensor(id)) {
+            snprintf(entry, sizeof(entry), "%s%u (%d°C)", sep, static_cast<unsigned>(id),
+                     static_cast<int>(lroundf(this->store_.sensor_states_[id].temperature * 0.1f)));
+        } else {
+            snprintf(entry, sizeof(entry), "%s%u*", sep, static_cast<unsigned>(id));
+        }
+
+        // Always leave room to say the list was cut short
+        if (used + strlen(entry) + sizeof(MORE) > len) {
+            snprintf(buf + used, len - used, "%s", MORE);
+            return;
+        }
+        used += snprintf(buf + used, len - used, "%s", entry);
+    }
+}
 
 void FineOffsetComponent::dump_config() {
     ESP_LOGCONFIG(TAG, "Setting up FineOffset...");
