@@ -175,6 +175,9 @@ script/esphome-test.sh example.yaml                             # one or more na
 ESPHOME_VERSION=2026.12.2 script/esphome-test.sh                # a specific ESPHome release
 ```
 
+The ESPHome version CI uses lives in `.esphome-version`. It says `stable` (follow the newest release); put a release
+number there to pin every CI job, for example while working around an upstream breakage.
+
 ### Host unit tests
 
 The follow/override logic has host-side tests that link the real component against ESPHome's host platform with a

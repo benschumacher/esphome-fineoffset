@@ -21,10 +21,13 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
-          python-version: '3.11'
+          python-version: '3.13'
 
-      - name: Install pre-commit, linters, and ESPHome
-        run: pip install pre-commit pylint esphome
+      - name: Install ESPHome
+        run: script/install-esphome.sh
+
+      - name: Install pre-commit and linters
+        run: pip install pre-commit pylint
 
       - name: Cache pre-commit hooks
         uses: actions/cache@v4
@@ -48,9 +51,8 @@ jobs:
         with:
           python-version: '3.13'
 
-      # Pinned because the harness relies on ESPHome internals; bump it deliberately
       - name: Install ESPHome
-        run: pip install esphome==2026.12.2
+        run: script/install-esphome.sh
 
       - name: Run host tests
         run: test/host/run.sh
@@ -69,9 +71,10 @@ jobs:
           path: |
             .esphome/cache
             .esphome/build
-          key: esphome-stable-${{ hashFiles('example.yaml', 'test/*.yaml', 'components/**') }}
+          key: >-
+            esphome-${{ hashFiles('.esphome-version', 'example.yaml', 'test/*.yaml', 'components/**') }}
           restore-keys: |
-            esphome-stable-
+            esphome-
 
       - name: Validate and compile all configurations
         env:

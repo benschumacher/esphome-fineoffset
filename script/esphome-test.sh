@@ -6,7 +6,7 @@
 # With no arguments it covers example.yaml and every test/*.yaml, so a new test config needs no other change.
 #
 # Environment:
-#   ESPHOME_VERSION  image tag (default: stable)
+#   ESPHOME_VERSION  image tag (default: the contents of .esphome-version)
 #   ESPHOME_CACHE    host directory for toolchains and build output (default: ~/.cache/esphome)
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -14,6 +14,7 @@ cd "$(dirname "$0")/.."
 configs=("$@")
 [[ ${#configs[@]} -gt 0 ]] || configs=(example.yaml test/*.yaml)
 
+version=${ESPHOME_VERSION:-$(<.esphome-version)}
 cache=${ESPHOME_CACHE:-$HOME/.cache/esphome}
 mkdir -p "$cache/cache" "$cache/build"
 
@@ -25,5 +26,5 @@ for action in config compile; do
         -v "$cache/cache:/cache" \
         -v "$cache/build:/build" \
         -e ESPHOME_DATA_DIR=/build/.data \
-        "esphome/esphome:${ESPHOME_VERSION:-stable}" "$action" "${configs[@]}"
+        "esphome/esphome:$version" "$action" "${configs[@]}"
 done
