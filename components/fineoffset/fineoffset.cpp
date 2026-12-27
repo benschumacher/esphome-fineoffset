@@ -91,135 +91,122 @@ inline constexpr uint8_t LOGIC_HI = 0x02;
 FineOffsetStore::FineOffsetStore(FineOffsetComponent* parent) : parent_(parent), wh2_flags_{0}, packet_state_{0} {}
 
 void IRAM_ATTR FineOffsetStore::intr_cb(FineOffsetStore* self) {
-    // NOTE: Static local variables limit this implementation to a single FineOffsetStore instance.
-    // Multiple instances would share these statics and interfere with each other.
-    static uint32_t edgeTimeStamp[3] = {0};  // Timestamp of edges (micros() returns uint32_t)
-    static bool skip = true;
+    DecoderState& dec = self->decoder_;
 
     // Filter out too short pulses. This method works as a low pass filter.  (borroved from new remote reciever)
-    edgeTimeStamp[1] = edgeTimeStamp[2];
-    edgeTimeStamp[2] = micros();
+    dec.edge_timestamps[1] = dec.edge_timestamps[2];
+    dec.edge_timestamps[2] = micros();
 
-    if (skip) {
-        skip = false;
+    if (dec.skip) {
+        dec.skip = false;
         return;
     }
 
-    if (edgeTimeStamp[2] - edgeTimeStamp[1] < 200) {
+    if (dec.edge_timestamps[2] - dec.edge_timestamps[1] < 200) {
         // Last edge was too short.
         // Skip this edge, and the next too.
-        skip = true;
+        dec.skip = true;
         return;
     }
 
-    uint32_t pulse = edgeTimeStamp[1] - edgeTimeStamp[0];
-    edgeTimeStamp[0] = edgeTimeStamp[1];
+    uint32_t pulse = dec.edge_timestamps[1] - dec.edge_timestamps[0];
+    dec.edge_timestamps[0] = dec.edge_timestamps[1];
 
-    static byte wh2_flags = 0x00;
-    static bool wh2_accept_flag = false;
-    static byte wh2_packet_state = 0;
-    static byte wh2_packet[5] = {0};
-    static bool wh2_valid = false;
-    static byte sampling_state = 0;
-    static byte packet_no = 0;
-    static byte bit_no = 0;
-    static byte history = 0x01;
-
-    self->packet_state_.store(wh2_packet_state, std::memory_order_relaxed);
-    switch (sampling_state) {
+    self->packet_state_.store(dec.packet_state, std::memory_order_relaxed);
+    switch (dec.sampling_state) {
         case 0:  // waiting
 
             if (signal_timing::is_hi_pulse(pulse)) {
-                wh2_flags = decoder_flags::GOT_PULSE | decoder_flags::LOGIC_HI;
-                sampling_state = 1;
+                dec.flags = decoder_flags::GOT_PULSE | decoder_flags::LOGIC_HI;
+                dec.sampling_state = 1;
             } else if (signal_timing::is_low_pulse(pulse)) {
-                wh2_flags = decoder_flags::GOT_PULSE;  // logic low
+                dec.flags = decoder_flags::GOT_PULSE;  // logic low
             } else {
-                sampling_state = 0;
+                dec.sampling_state = 0;
             }
             break;
         case 1:  // observe 1ms of idle time
             if (signal_timing::idle_has_timed_out(pulse)) {
-                sampling_state = 0;
-                wh2_packet_state = 1;
+                dec.sampling_state = 0;
+                dec.packet_state = 1;
             } else if (signal_timing::idle_period_done(pulse)) {
-                sampling_state = 0;
+                dec.sampling_state = 0;
             } else {
-                sampling_state = 0;
-                wh2_packet_state = 1;
+                dec.sampling_state = 0;
+                dec.packet_state = 1;
             }
             break;
     }
 
-    if (wh2_flags) {
+    if (dec.flags) {
         // acquire preamble
-        if (wh2_packet_state == 1) {
+        if (dec.packet_state == 1) {
             // shift history right and store new value
-            history <<= 1;
+            dec.history <<= 1;
             // store a 1 if required (right shift along will store a 0)
-            if (wh2_flags & decoder_flags::LOGIC_HI) {
-                history |= 0x01;
+            if (dec.flags & decoder_flags::LOGIC_HI) {
+                dec.history |= 0x01;
             }
 
             // check if we have a valid start of frame
             // xxxxx110
-            if ((history & 0b00000111) == 0b00000110) {
+            if ((dec.history & 0b00000111) == 0b00000110) {
                 // need to clear packet, and pulseers
-                packet_no = 0;
+                dec.packet_no = 0;
                 // start at 1 becuase only need to acquire 7 bits for first packet byte.
-                bit_no = 1;
-                wh2_packet[0] = wh2_packet[1] = wh2_packet[2] = wh2_packet[3] = wh2_packet[4] = 0;
+                dec.bit_no = 1;
+                dec.packet[0] = dec.packet[1] = dec.packet[2] = dec.packet[3] = dec.packet[4] = 0;
                 // we've acquired the preamble
-                wh2_packet_state = 2;
-                history = 0xFF;
+                dec.packet_state = 2;
+                dec.history = 0xFF;
             }
-            wh2_accept_flag = false;
+            dec.accept = false;
             self->accept_flag_.store(false, std::memory_order_relaxed);
         }
         // acquire packet
-        else if (wh2_packet_state == 2) {
-            wh2_packet[packet_no] <<= 1;
-            if (wh2_flags & decoder_flags::LOGIC_HI) {
-                wh2_packet[packet_no] |= 0x01;
+        else if (dec.packet_state == 2) {
+            dec.packet[dec.packet_no] <<= 1;
+            if (dec.flags & decoder_flags::LOGIC_HI) {
+                dec.packet[dec.packet_no] |= 0x01;
             }
-            bit_no++;
-            if (bit_no > 7) {
-                bit_no = 0;
-                packet_no++;
+            dec.bit_no++;
+            if (dec.bit_no > 7) {
+                dec.bit_no = 0;
+                dec.packet_no++;
             }
-            if (packet_no > 4) {
+            if (dec.packet_no > 4) {
                 // start the sampling process from scratch
-                wh2_packet_state = 1;
-                wh2_accept_flag = true;
+                dec.packet_state = 1;
+                dec.accept = true;
                 self->accept_flag_.store(true, std::memory_order_relaxed);
             }
         } else {
-            wh2_accept_flag = false;
+            dec.accept = false;
             self->accept_flag_.store(false, std::memory_order_relaxed);
         }
 
-        if (wh2_accept_flag) {
-            uint8_t crc = FineOffsetState::crc8ish(wh2_packet, 4);
+        if (dec.accept) {
+            uint8_t crc = FineOffsetState::crc8ish(dec.packet, 4);
             self->cycles_.fetch_add(1, std::memory_order_relaxed);
 
-            if (crc == wh2_packet[4]) {
-                wh2_valid = true;
+            if (crc == dec.packet[4]) {
+                dec.valid = true;
             } else {
                 self->bad_count_.fetch_add(1, std::memory_order_relaxed);
-                wh2_valid = false;
+                dec.valid = false;
             }
 
-            FineOffsetState state(wh2_packet);  // Direct value construction - no heap allocation
+            FineOffsetState state(dec.packet);  // Direct value construction - no heap allocation
 
             // Double-buffered ISR-safe write: write to ISR's buffer, then atomically signal completion
             // avoid change sensor data during update
-            if (wh2_valid == true && self->have_sensor_data_.load(std::memory_order_relaxed) == 0) {
+            if (dec.valid == true && self->have_sensor_data_.load(std::memory_order_relaxed) == 0) {
                 uint8_t buffer_idx = self->isr_buffer_index_.load(std::memory_order_relaxed);
                 self->state_buffers_[buffer_idx] = state;  // Safe: main thread uses other buffer
                 self->has_pending_state_.store(
                     true, std::memory_order_release);  // Release: ensure state write completes first
                 self->have_sensor_data_.store(state.sensor_id, std::memory_order_release);
-            } else if (!wh2_valid && self->have_sensor_data_.load(std::memory_order_relaxed) == 0) {
+            } else if (!dec.valid && self->have_sensor_data_.load(std::memory_order_relaxed) == 0) {
                 uint8_t buffer_idx = self->isr_buffer_index_.load(std::memory_order_relaxed);
                 self->state_buffers_[buffer_idx] = state;        // Safe: main thread uses other buffer
                 self->state_buffers_[buffer_idx].valid = false;  // Ensure marked invalid for debugging
@@ -227,13 +214,13 @@ void IRAM_ATTR FineOffsetStore::intr_cb(FineOffsetStore* self) {
                     true, std::memory_order_release);  // Release: ensure state write completes first
             }
 
-            wh2_accept_flag = false;
+            dec.accept = false;
             self->accept_flag_.store(false, std::memory_order_relaxed);
         }
-        wh2_flags = 0;
+        dec.flags = 0;
     }
 
-    self->wh2_flags_.store(wh2_flags, std::memory_order_relaxed);
+    self->wh2_flags_.store(dec.flags, std::memory_order_relaxed);
     //--------------------------------------------------------
 }
 

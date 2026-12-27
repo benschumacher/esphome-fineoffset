@@ -19,7 +19,8 @@
 
 namespace esphome {
 uint32_t g_fake_ms = 0;
-}
+uint32_t g_fake_us = 0;
+}  // namespace esphome
 using namespace esphome;
 using namespace esphome::fineoffset;
 

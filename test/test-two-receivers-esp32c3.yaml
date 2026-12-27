@@ -1,0 +1,43 @@
+# Two receivers on one board, each with its own decoder state.
+esphome:
+  name: two-receivers-esp32c3
+
+esp32:
+  variant: esp32c3
+  framework:
+    type: arduino
+
+external_components:
+  - source: ../components
+
+fineoffset:
+  - id: radio_a
+    pin: GPIO10
+  - id: radio_b
+    pin: GPIO4
+
+sensor:
+  - platform: fineoffset
+    fineoffset_id: radio_a
+    sensor_number: 77
+    temperature:
+      name: Radio A Temperature
+    humidity:
+      name: Radio A Humidity
+  - platform: fineoffset
+    fineoffset_id: radio_b
+    sensor_number: 142
+    temperature:
+      name: Radio B Temperature
+    humidity:
+      name: Radio B Humidity
+
+text_sensor:
+  - platform: fineoffset
+    fineoffset_id: radio_a
+    name: Radio A Last Sensor Data
+    type: last
+  - platform: fineoffset
+    fineoffset_id: radio_b
+    name: Radio B Last Sensor Data
+    type: last

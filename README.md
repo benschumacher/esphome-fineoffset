@@ -36,6 +36,34 @@ text_sensor:
     type: last
 ```
 
+## Two Receivers on One Board
+
+Declare one hub per receiver pin, and set `fineoffset_id` on every sensor and text sensor:
+
+```yaml
+fineoffset:
+  - id: radio_a
+    pin: GPIO33
+  - id: radio_b
+    pin: GPIO32
+
+sensor:
+  - platform: fineoffset
+    fineoffset_id: radio_a
+    sensor_number: 77
+    temperature: {name: Deck Temperature}
+  - platform: fineoffset
+    fineoffset_id: radio_b
+    sensor_number: 142
+    temperature: {name: Freezer Temperature}
+```
+
+Two limits:
+
+- `packages/wh2.yaml` sets no `fineoffset_id`, so it fails validation when there are two hubs.
+- Saved sensor numbers are keyed only by the YAML `sensor_number`. Using the same `sensor_number` on both hubs makes
+  them share one saved record.
+
 ## Battery Swaps & Changing Sensor Numbers
 
 WH2 sensors pick a **new random sensor number every time they power up**, so a battery swap breaks a hardcoded
@@ -137,21 +165,19 @@ esphome compile example.yaml
 esphome config example.yaml
 ```
 
-### Alternative: Shell Script
+### Compile every configuration
 
-Create `scripts/esphome` for a more portable approach:
+CI runs this script, which validates and then compiles `example.yaml` and every `test/*.yaml` in Docker. A new
+`.yaml` file placed directly in `test/` is picked up automatically.
 
 ```bash
-#!/bin/bash
-docker run -it --rm \
-  -v "$PWD:/config" \
-  -v "$HOME/.cache/esphome/cache:/cache" \
-  -v "$HOME/.cache/esphome/build:/build" \
-  -v /etc/localtime:/etc/localtime:ro \
-  esphome/esphome:stable "$@"
+script/esphome-test.sh                                          # everything
+script/esphome-test.sh example.yaml                             # one or more named configs
+ESPHOME_VERSION=2026.12.2 script/esphome-test.sh                # a specific ESPHome release
 ```
 
-Then use: `./scripts/esphome compile example.yaml`
+The ESPHome version CI uses lives in `.esphome-version`. It says `stable` (follow the newest release); put a release
+number there to pin every CI job, for example while working around an upstream breakage.
 
 ### Host unit tests
 
