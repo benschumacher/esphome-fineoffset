@@ -2,6 +2,7 @@
 # Validate, then compile, ESPHome configurations in the official Docker image. CI runs this too.
 #
 # Usage: script/esphome-test.sh [config.yaml ...]   (paths relative to the repo root)
+#        script/esphome-test.sh --list               (print the default configs; CI makes one job of each)
 #
 # With no arguments it covers example.yaml and every test/*.yaml, so a new test config needs no other change.
 #
@@ -11,8 +12,14 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+defaults=(example.yaml test/*.yaml)
+if [[ ${1:-} == --list ]]; then
+    printf '%s\n' "${defaults[@]}"
+    exit 0
+fi
+
 configs=("$@")
-[[ ${#configs[@]} -gt 0 ]] || configs=(example.yaml test/*.yaml)
+[[ ${#configs[@]} -gt 0 ]] || configs=("${defaults[@]}")
 
 version=${ESPHOME_VERSION:-$(<.esphome-version)}
 cache=${ESPHOME_CACHE:-$HOME/.cache/esphome}

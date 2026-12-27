@@ -9,6 +9,11 @@ on:
       - main
   workflow_dispatch:
 
+# A new push to a pull request cancels its older run; runs on main always finish
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   # Lint code using pre-commit hooks
   lint:
@@ -57,35 +62,57 @@ jobs:
       - name: Run host tests
         run: test/host/run.sh
 
-  # Validate and compile example.yaml and every test/*.yaml
-  esphome-build:
-    name: ESPHome Compile
+  # Find the configs to build: example.yaml and every test/*.yaml
+  list-configs:
+    name: List Configs
     runs-on: ubuntu-latest
+    outputs:
+      configs: ${{ steps.list.outputs.configs }}
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
 
-      - name: Cache ESPHome build
+      - name: List configurations
+        id: list
+        run: |
+          configs=$(script/esphome-test.sh --list | jq -Rsc 'split("\n") | map(select(. != ""))')
+          echo "configs=$configs" >> "$GITHUB_OUTPUT"
+
+  # Validate and compile each configuration in its own job
+  esphome-build:
+    name: ESPHome Compile
+    needs: list-configs
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        config: ${{ fromJSON(needs.list-configs.outputs.configs) }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      # Toolchains and ccache only: ESPHome rebuilds every object anyway, and ccache makes that fast.
+      # The jobs share one key, so whichever finishes first saves it.
+      - name: Cache ESPHome toolchains
         uses: actions/cache@v4
         with:
-          path: |
-            .esphome/cache
-            .esphome/build
+          path: .esphome/cache
           key: >-
             esphome-${{ hashFiles('.esphome-version', 'example.yaml', 'test/*.yaml', 'components/**') }}
           restore-keys: |
             esphome-
 
-      - name: Validate and compile all configurations
+      - name: Validate and compile
         env:
           ESPHOME_CACHE: ${{ github.workspace }}/.esphome
-        run: script/esphome-test.sh
+          CONFIG: ${{ matrix.config }}
+        run: script/esphome-test.sh "$CONFIG"
 
   # Combined status check
   ci-success:
     name: CI Success
     runs-on: ubuntu-latest
-    needs: [lint, host-tests, esphome-build]
+    needs: [lint, host-tests, list-configs, esphome-build]
     if: always()
     steps:
       - name: Check build status

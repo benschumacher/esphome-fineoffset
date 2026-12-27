@@ -167,8 +167,8 @@ esphome config example.yaml
 
 ### Compile every configuration
 
-CI runs this script, which validates and then compiles `example.yaml` and every `test/*.yaml` in Docker. A new
-`.yaml` file placed directly in `test/` is picked up automatically.
+This script validates and then compiles `example.yaml` and every `test/*.yaml` in Docker. CI runs it once per file, in
+parallel jobs. A new `.yaml` file placed directly in `test/` is picked up automatically.
 
 ```bash
 script/esphome-test.sh                                          # everything
